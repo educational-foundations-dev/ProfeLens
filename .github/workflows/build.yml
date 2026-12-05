@@ -1,0 +1,41 @@
+name: Compilar ProfeLens OCR
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extraer proyecto
+        run: unzip -q -o ProfeLens-0.1.zip -x ".github/*"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar APK de prueba
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Verificar permisos y preparar APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee permisos.txt
+          if grep -Eq "android.permission.(INTERNET|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES)" permisos.txt; then echo 'Permiso no autorizado'; exit 1; fi
+          cp "$APK" ProfeLens-OCR-v0.1.apk
+          sha256sum ProfeLens-OCR-v0.1.apk > SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProfeLens-OCR-v0.1
+          path: |
+            ProfeLens-OCR-v0.1.apk
+            permisos.txt
+            SHA256.txt
+          if-no-files-found: error
