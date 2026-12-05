@@ -35,7 +35,7 @@ jobs:
           cp "$APK" ProfeLens-OCR-v0.1.apk
           sha256sum ProfeLens-OCR-v0.1.apk > SHA256.txt
        - name: Analizar seguridad del APK
-        run: |
+         run: |
           sudo apt-get update
           sudo apt-get install -y clamav
           sudo systemctl stop clamav-freshclam
