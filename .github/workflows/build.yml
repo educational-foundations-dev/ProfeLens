@@ -39,7 +39,7 @@ jobs:
           sudo freshclam
           sha256sum -c SHA256.txt
           cat SHA256.txt
-          clamscan --infected ProfeLens-OCR-v0.1.apk
+          clamscan --infected --max-filesize=250M --max-scansize=500M --alert-exceeds-max=yes ProfeLens-OCR-v0.1.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ProfeLens-OCR-v0.1
