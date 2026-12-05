@@ -34,10 +34,11 @@ jobs:
           if grep -Eq "android.permission.(INTERNET|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES)" permisos.txt; then echo 'Permiso no autorizado'; exit 1; fi
           cp "$APK" ProfeLens-OCR-v0.1.apk
           sha256sum ProfeLens-OCR-v0.1.apk > SHA256.txt
-      - name: Analizar seguridad del APK
+       - name: Analizar seguridad del APK
         run: |
           sudo apt-get update
           sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam
           sudo freshclam
           clamscan --infected ProfeLens-OCR-v0.1.apk
           cat SHA256.txt
