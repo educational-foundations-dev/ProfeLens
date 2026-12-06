@@ -1,6 +1,13 @@
-name: ProfeLens - benchmark OCR sin APK
+name: ProfeLens - benchmark OCR sin APK (revision 2)
 on:
   workflow_dispatch:
+    inputs:
+      limit:
+        description: '0 = banco completo; 8 = prueba corta de dependencias'
+        required: false
+        default: '0'
+        type: choice
+        options: ['0', '8']
 permissions:
   contents: read
 jobs:
@@ -10,58 +17,70 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [pix-cache, comer, paddle]
+        group: [pix-cache, paddle]
+    env:
+      LIMIT: ${{ inputs.limit }}
+      PYTHONUNBUFFERED: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Extraer laboratorio
-        run: unzip -q benchmark-profelens.zip -d laboratorio
-      - name: Dependencias comunes
-        run: pip install 'numpy<2' pillow opencv-python-headless onnxruntime==1.22.0 tokenizers==0.21.2
+        run: unzip -q benchmark-profelens-r2.zip -d laboratorio
       - name: Pix2Text original y KV cache (mismo runner)
         if: matrix.group == 'pix-cache'
         working-directory: laboratorio
+        shell: bash
         run: |
           set -o pipefail
-          python benchmark.py pix
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install 'optimum[onnxruntime]==1.27.0' 'transformers==4.52.3' 'huggingface-hub==0.36.0'
-          python benchmark.py cached 2>&1 | tee cached-log.txt
-      - name: CoMER
-        if: matrix.group == 'comer'
-        working-directory: laboratorio
-        run: python benchmark.py comer
+          (
+            set -ex
+            python -m pip install 'numpy==1.26.4' pillow 'opencv-python-headless==4.11.0.86' 'onnxruntime==1.22.0' 'tokenizers==0.21.2'
+            python -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
+            python -m pip install 'optimum[onnxruntime]==1.27.0' 'transformers==4.52.3' 'huggingface-hub==0.36.0'
+            python -m pip freeze > pix-versions.txt
+            python -c "from optimum.onnxruntime import ORTModelForVision2Seq; print('Optimum OK')"
+            python benchmark.py pix --limit "$LIMIT"
+            python benchmark.py cached --limit "$LIMIT"
+          ) 2>&1 | tee pix-log.txt
       - name: Paddle FormulaNet plus S
         if: matrix.group == 'paddle'
         working-directory: laboratorio
+        shell: bash
         run: |
-          pip install paddlepaddle==3.0.0 paddleocr==3.1.1
-          python benchmark.py paddle
-      - name: Publicar resultados
+          set -o pipefail
+          (
+            set -ex
+            python -m pip install 'numpy==1.26.4' pillow 'paddlepaddle==3.0.0' 'paddleocr==3.1.1' 'paddlex[ocr]==3.1.1'
+            python -m pip freeze > paddle-versions.txt
+            python -c "import paddle, cv2; from paddleocr import FormulaRecognition; print(paddle.__version__, cv2.__version__)"
+            python benchmark.py paddle --limit "$LIMIT"
+          ) 2>&1 | tee paddle-log.txt
+      - name: Publicar resultados y registros
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ocr-${{ matrix.group }}
           path: |
             laboratorio/actual-*.csv
-            laboratorio/cached-log.txt
+            laboratorio/*-log.txt
+            laboratorio/*-versions.txt
           if-no-files-found: warn
   resumen:
     if: always()
     needs: benchmark
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           pattern: ocr-*
           path: resultados
       - run: |
-          unzip -q benchmark-profelens.zip -d laboratorio
+          unzip -q benchmark-profelens-r2.zip -d laboratorio
           python laboratorio/summarize.py resultados | tee resultados/resumen.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: resultados-comparados
+          name: resultados-comparados-r2
           path: resultados
