@@ -1,4 +1,4 @@
-name: Compilar ProfeLens OCR v0.7.12
+name: Compilar ProfeLens OCR v0.7.13
 on:
   workflow_dispatch:
   push:
@@ -42,8 +42,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee permisos.txt
           if grep -Eq 'android.permission.(INTERNET|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES)' permisos.txt; then echo 'Permiso no autorizado'; exit 1; fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | tee firma.txt
-          cp "$APK" ProfeLens-OCR-v0.7.12.apk
-          sha256sum ProfeLens-OCR-v0.7.12.apk > SHA256.txt
+          cp "$APK" ProfeLens-OCR-v0.7.13.apk
+          sha256sum ProfeLens-OCR-v0.7.13.apk > SHA256.txt
       - name: Analizar seguridad del APK
         run: |
           sudo apt-get update
@@ -51,17 +51,16 @@ jobs:
           sudo systemctl stop clamav-freshclam
           sudo freshclam
           sha256sum -c SHA256.txt
-          clamscan --infected --max-filesize=350M --max-scansize=800M --alert-exceeds-max=yes ProfeLens-OCR-v0.7.12.apk | tee antivirus.txt
+          clamscan --infected --max-filesize=350M --max-scansize=800M --alert-exceeds-max=yes ProfeLens-OCR-v0.7.13.apk | tee antivirus.txt
           if grep -Eq 'Data scanned: 0 B' antivirus.txt; then echo 'Análisis sin datos'; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: ProfeLens-OCR-v0.7.12
+          name: ProfeLens-OCR-v0.7.13
           path: |
-            ProfeLens-OCR-v0.7.12.apk
+            ProfeLens-OCR-v0.7.13.apk
             permisos.txt
             SHA256.txt
             firma.txt
             prueba-pix2text.txt
             antivirus.txt
           if-no-files-found: error
-
